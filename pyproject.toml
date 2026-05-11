@@ -1,0 +1,17 @@
+[project]
+name = "pytrack"
+version = "0.1.0"
+description = "A task management API — Python upskilling project (Rails engineer edition)"
+authors = [
+    {name = "Marlise", email = "marlise.briedenhann.mb@googlemail.com"}
+]
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[tool.poetry]
+packages = [{include = "pytrack", from = "src"}]
+
+[build-system]
+requires = ["poetry-core>=2.0.0,<3.0.0"]
+build-backend = "poetry.core.masonry.api"

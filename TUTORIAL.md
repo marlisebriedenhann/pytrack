@@ -127,3 +127,173 @@ This is where `class`, `ABC`, `@property`, enums, and type hints come in.
 ```bash
 git checkout step-02-domain-models
 ```
+
+---
+
+## Step 02 — Domain Models
+
+**Branch:** `step-02-domain-models`  
+**Rails analogue:** POROs (Plain Old Ruby Objects), `attr_accessor`, ActiveModel without persistence
+
+### What we're building
+
+The core `Task` domain model — pure Python classes with no database yet.
+This mirrors writing POROs in Rails before touching ActiveRecord.
+
+### Concept map
+
+| Ruby/Rails | Python |
+|---|---|
+| `def initialize` | `def __init__(self, ...)` |
+| `attr_reader :title` | `@property` getter only |
+| `attr_accessor :title` | `@property` getter + `@title.setter` |
+| Ruby symbols/constants for enums | `class Priority(Enum)` |
+| `raise ArgumentError, "..."` | `raise ValueError("...")` |
+| `def to_s` | `def __repr__` |
+| No types (Sorbet aside) | Type hints: `title: str`, `priority: Priority` |
+| `self` (implicit receiver) | `self` (explicit first argument always) |
+
+### New files
+
+```
+src/pytrack/
+└── models/
+    ├── __init__.py      # re-exports Task, Priority, Status
+    ├── enums.py         # Priority and Status enums
+    └── task.py          # Task domain model
+tests/
+└── test_task.py         # pytest tests
+```
+
+### Key Python concepts
+
+#### Type hints
+
+Type hints are annotations — Python doesn't enforce them at runtime, but your IDE,
+type checkers (mypy), and Pydantic use them. Think of them as machine-readable documentation.
+
+```python
+# Ruby — no type info
+def initialize(title, priority = :medium)
+
+# Python — type hints
+def __init__(self, title: str, priority: Priority = Priority.MEDIUM) -> None:
+```
+
+The `-> None` annotation on a method says it returns nothing (like `void` in other languages).
+
+#### `str | None` — the Optional type
+
+```python
+description: str | None = None
+```
+
+This is Python's way of saying "a string, or nothing." In Ruby you'd just pass `nil`.
+Rails devs will recognise the pattern from Sorbet's `T.nilable(String)`.
+
+#### Enums
+
+```python
+from enum import Enum
+
+class Priority(Enum):
+    LOW = "low"
+    MEDIUM = "medium"
+    HIGH = "high"
+
+# Usage
+Priority.HIGH          # → <Priority.HIGH: 'high'>
+Priority.HIGH.value    # → 'high'  (the raw string)
+Priority.HIGH.name     # → 'HIGH'  (the constant name)
+```
+
+Ruby equivalent: `module Priority; LOW = :low; MEDIUM = :medium; HIGH = :high; end`
+or a gem like `dry-types` for stricter enums.
+
+#### `@property` — Python's attr_accessor
+
+```python
+# Read-only (like attr_reader)
+@property
+def id(self) -> UUID:
+    return self._id
+
+# Read-write (like attr_accessor) — needs both decorator forms
+@property
+def title(self) -> str:
+    return self._title
+
+@title.setter
+def title(self, value: str) -> None:
+    if not value.strip():
+        raise ValueError("Title cannot be blank")
+    self._title = value
+```
+
+The underscore prefix (`_title`) is a convention meaning "treat this as private."
+Python has no `private` keyword — it's enforced by convention, not the language.
+
+#### Controlling state via methods
+
+`status` has no setter — you can only change it through `task.start()` and `task.complete()`.
+This is the same pattern as using a state machine gem in Rails (AASM, state_machines).
+
+```python
+def start(self) -> None:
+    if self._status != Status.TODO:
+        raise ValueError(f"Cannot start a task with status '{self._status.value}'")
+    self._status = Status.IN_PROGRESS
+    self._touch()
+```
+
+#### pytest basics
+
+```python
+import pytest
+from pytrack.models import Task, Priority
+
+def test_task_created_with_defaults():
+    task = Task(title="Write tests")
+    assert task.priority == Priority.MEDIUM   # plain assert — no expect().to eq()
+
+def test_blank_title_raises_on_create():
+    with pytest.raises(ValueError, match="blank"):   # like expect { }.to raise_error
+        Task(title="   ")
+```
+
+pytest discovers any function prefixed with `test_` in files prefixed with `test_`.
+No `describe`/`it` blocks — flat functions are idiomatic.
+
+### Running tests
+
+```bash
+# Add pytest as a dev dependency (once)
+poetry add --group dev pytest
+
+# Install the package so tests can import it
+poetry install
+
+# Run all tests
+poetry run pytest
+
+# Run with verbose output (shows each test name)
+poetry run pytest -v
+```
+
+**Why `poetry install` before running tests?**  
+The `src/` layout means `pytrack` isn't on the Python path by default.
+`poetry install` registers the package as an editable install, so
+`from pytrack.models import Task` works in tests — same as `bundle exec` wiring
+your gem's `lib/` into the load path.
+
+---
+
+## Coming up in Step 03
+
+We'll add **Pydantic v2** for data validation and serialisation.  
+Pydantic replaces the manual `__init__` / `@property` boilerplate with
+schema-driven models — think ActiveModel validations but with type safety.
+
+```bash
+git checkout step-03-pydantic-models
+```

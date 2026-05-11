@@ -295,5 +295,120 @@ Pydantic replaces the manual `__init__` / `@property` boilerplate with
 schema-driven models — think ActiveModel validations but with type safety.
 
 ```bash
-git checkout step-03-pydantic-models
+git checkout step-03-pydantic-schemas
+```
+
+---
+
+## Step 03 — Pydantic Schemas
+
+**Branch:** `step-03-pydantic-schemas`  
+**Rails analogue:** Strong params + ActiveModel validations + `as_json` / serializers — all in one
+
+### What we're building
+
+A `schemas/` layer that sits between the outside world and our domain models.
+The domain `Task` PORO stays unchanged — Pydantic handles what the API accepts and returns.
+
+```
+src/pytrack/
+├── models/      # domain — unchanged from Step 02
+└── schemas/     # API boundary layer — new
+    └── task.py  # TaskCreate, TaskResponse
+```
+
+### Concept map
+
+| Rails | Pydantic v2 |
+|---|---|
+| Strong params | `TaskCreate` — defines allowed input fields |
+| `validates :title, presence: true` | `@field_validator("title")` |
+| ActiveModel serializers / `as_json` | `TaskResponse` + `.model_dump()` |
+| `attr_accessible` | `model_config = ConfigDict(frozen=True)` |
+| `render json: task` | `response.model_dump_json()` |
+
+### Key concepts
+
+#### BaseModel — declarative schemas
+
+```python
+from pydantic import BaseModel, Field
+from pytrack.models.enums import Priority
+
+class TaskCreate(BaseModel):
+    title: str = Field(min_length=1)
+    description: str | None = None
+    priority: Priority = Priority.MEDIUM
+```
+
+Pydantic reads the type hints and validates automatically — no `validates` macro needed.
+Passing the wrong type raises a `ValidationError` with a clear message.
+
+#### @field_validator — custom validation
+
+```python
+from pydantic import field_validator
+
+@field_validator("title")
+@classmethod
+def title_must_not_be_blank(cls, v: str) -> str:
+    if not v.strip():
+        raise ValueError("Title cannot be blank")
+    return v.strip()   # validators can transform the value too
+```
+
+`@classmethod` is required — Pydantic calls validators on the class, not an instance.
+Returning the transformed value (stripped title) is the Pythonic way to sanitise input.
+
+#### ConfigDict — model behaviour
+
+```python
+from pydantic import ConfigDict
+
+class TaskCreate(BaseModel):
+    model_config = ConfigDict(frozen=True)   # makes instances immutable
+```
+
+```python
+class TaskResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)  # lets Pydantic read from objects
+```
+
+`from_attributes=True` is what lets `TaskResponse.model_validate(task)` work —
+without it, Pydantic only reads from dicts. This is essential when we add SQLAlchemy.
+
+#### Two schemas, two responsibilities
+
+`TaskCreate` — input. What the API accepts from the caller.  
+`TaskResponse` — output. What the API returns to the caller.
+
+Keeping these separate means you control exactly what fields are writable vs readable.
+A Rails analogy: `TaskCreate` is like your strong params permit list; `TaskResponse` is like a serializer.
+
+#### model_dump() vs model_dump(mode="json")
+
+```python
+response.model_dump()              # Python objects — enums stay as enum members
+response.model_dump(mode="json")   # JSON-safe — enums become their string values
+response.model_dump_json()         # JSON string directly
+```
+
+Always use `mode="json"` (or `model_dump_json()`) when building an API response.
+
+### Running tests
+
+```bash
+poetry run pytest -v
+# 22 passed — schemas + domain model tests all green
+```
+
+---
+
+## Coming up in Step 04
+
+We'll introduce **SQLAlchemy** and **Alembic** — persistence and migrations.  
+This is where `TaskResponse`'s `from_attributes=True` starts to pay off.
+
+```bash
+git checkout step-04-database
 ```

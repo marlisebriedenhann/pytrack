@@ -2,50 +2,45 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from pytrack.api.schemas import TaskIn, TaskOut, TaskUpdate
-from pytrack.database.models import TaskModel
 from pytrack.database.session import get_db
+from pytrack.repository import TaskRepository
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
 
 
+def get_repo(db: Session = Depends(get_db)) -> TaskRepository:
+    return TaskRepository(db)
+
+
 @router.post("", response_model=TaskOut, status_code=201)
-def create_task(body: TaskIn, db: Session = Depends(get_db)):
-    task = TaskModel(title=body.title)
-    db.add(task)
-    db.commit()
-    db.refresh(task)
-    return task
+def create_task(body: TaskIn, repo: TaskRepository = Depends(get_repo)):
+    return repo.create(title=body.title)
 
 
 @router.get("", response_model=list[TaskOut])
-def list_tasks(db: Session = Depends(get_db)):
-    return db.query(TaskModel).all()
+def list_tasks(repo: TaskRepository = Depends(get_repo)):
+    return repo.get_all()
 
 
 @router.get("/{task_id}", response_model=TaskOut)
-def get_task(task_id: int, db: Session = Depends(get_db)):
-    task = db.get(TaskModel, task_id)
+def get_task(task_id: int, repo: TaskRepository = Depends(get_repo)):
+    task = repo.get_by_id(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
     return task
 
 
 @router.patch("/{task_id}", response_model=TaskOut)
-def update_task(task_id: int, body: TaskUpdate, db: Session = Depends(get_db)):
-    task = db.get(TaskModel, task_id)
+def update_task(task_id: int, body: TaskUpdate, repo: TaskRepository = Depends(get_repo)):
+    task = repo.update(task_id, title=body.title)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
-    if body.title is not None:
-        task.title = body.title
-    db.commit()
-    db.refresh(task)
     return task
 
 
 @router.delete("/{task_id}", status_code=204)
-def delete_task(task_id: int, db: Session = Depends(get_db)):
-    task = db.get(TaskModel, task_id)
+def delete_task(task_id: int, repo: TaskRepository = Depends(get_repo)):
+    task = repo.get_by_id(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
-    db.delete(task)
-    db.commit()
+    repo.delete(task_id)

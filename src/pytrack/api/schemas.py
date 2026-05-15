@@ -1,5 +1,5 @@
 from pydantic import BaseModel, ConfigDict, Field, field_validator
-
+from pytrack.models.enums import Status
 
 class TaskIn(BaseModel):
     title: str = Field(min_length=1)
@@ -28,3 +28,4 @@ class TaskOut(BaseModel):
 
     id: int
     title: str
+    status: Status

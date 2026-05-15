@@ -34,6 +34,7 @@ def test_create_task(client):
     data = response.json()
     assert "id" in data
     assert data["title"] == "Write tests"
+    assert data["status"] == "todo"
 
 def test_list_tasks(client):
     # POST two tasks, then GET /tasks and expect 200 and response contains list of two tasks with correct titles
@@ -45,6 +46,8 @@ def test_list_tasks(client):
     assert len(data) == 2
     assert data[0]["title"] == "Task 1"
     assert data[1]["title"] == "Task 2"
+    assert data[0]["status"] == "todo"
+    assert data[1]["status"] == "todo"
 
 def test_get_task(client):
     # POST a task, then GET /tasks/{id} and expect 200 and response contains correct id and title
@@ -55,6 +58,7 @@ def test_get_task(client):
     data = response.json()
     assert data["id"] == task_id
     assert data["title"] == "Get Task"
+    assert data["status"] == "todo"
 
 def test_update_task(client):
     # POST a task, then PATCH /tasks/{id} with {"title": "Updated Task"}, expect 200 and response contains updated title
@@ -65,6 +69,7 @@ def test_update_task(client):
     data = response.json()
     assert data["id"] == task_id
     assert data["title"] == "Updated Task"
+    assert data["status"] == "todo"
 
 def test_delete_task(client):
     # POST a task, then DELETE /tasks/{id}, expect 204, then GET /tasks/{id} and expect 404
@@ -74,3 +79,26 @@ def test_delete_task(client):
     assert response.status_code == 204
     response = client.get(f"/tasks/{task_id}")
     assert response.status_code == 404
+
+def test_start_task(client):
+    # POST a task, then PATCH /tasks/{id}/start
+    # expect 200, response status == "in_progress"
+    response = client.post("/tasks", json={"title": "Start Task"})
+    task_id = response.json()["id"]
+    response = client.patch(f"/tasks/{task_id}/start")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == task_id
+    assert data["status"] == "in_progress"
+
+def test_complete_task(client):
+    # POST a task, start it, then PATCH /tasks/{id}/complete
+    # expect 200, response status == "done"
+    response = client.post("/tasks", json={"title": "Complete Task"})
+    task_id = response.json()["id"]
+    client.patch(f"/tasks/{task_id}/start")
+    response = client.patch(f"/tasks/{task_id}/complete")
+    assert response.status_code == 200
+    data = response.json()
+    assert data["id"] == task_id
+    assert data["status"] == "done"

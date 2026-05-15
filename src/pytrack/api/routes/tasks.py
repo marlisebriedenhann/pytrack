@@ -38,10 +38,9 @@ def get_task(task_id: int, service: TaskService = Depends(get_service)):
 @router.patch("/{task_id}", response_model=TaskOut)
 def update_task(task_id: int, body: TaskUpdate, service: TaskService = Depends(get_service)):
     try:
-        service.get_task_by_id(task_id)
+        return service.update_task(task_id, title=body.title)
     except ValueError:
         raise HTTPException(status_code=404, detail="Task not found")
-    return service.repo.update(task_id, title=body.title)
 
 
 @router.patch("/{task_id}/start", response_model=TaskOut)
@@ -63,7 +62,6 @@ def complete_task(task_id: int, service: TaskService = Depends(get_service)):
 @router.delete("/{task_id}", status_code=204)
 def delete_task(task_id: int, service: TaskService = Depends(get_service)):
     try:
-        service.get_task_by_id(task_id)
+        service.delete_task(task_id)
     except ValueError:
         raise HTTPException(status_code=404, detail="Task not found")
-    service.repo.delete(task_id)

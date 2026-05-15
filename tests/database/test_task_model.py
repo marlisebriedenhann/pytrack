@@ -1,17 +1,5 @@
-import pytest 
-from sqlalchemy import create_engine
-from sqlalchemy.orm import Session
-
-from pytrack.database.base import Base
 from pytrack.database.models import TaskModel
 
-@pytest.fixture
-def session():
-    engine = create_engine('sqlite:///:memory:')
-    Base.metadata.create_all(engine)
-    with Session(engine) as session:
-        yield session
-    Base.metadata.drop_all(engine)
 
 def test_task_model_can_be_created(session):
     task = TaskModel(title="Write tests")

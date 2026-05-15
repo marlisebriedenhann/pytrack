@@ -46,3 +46,16 @@ def test_complete_task(service):
     service.start_task(task.id)
     completed_task = service.complete_task(task.id)
     assert completed_task.status == Status.DONE
+
+def test_update_task(service):
+    # create, update title, assert title changed
+    task = service.create_task(title="Old Title")
+    updated_task = service.update_task(task.id, title="New Title")
+    assert updated_task.title == "New Title"
+
+def test_delete_task(service):
+    # create, delete, assert get by id raises ValueError
+    task = service.create_task(title="Task to delete")
+    service.delete_task(task.id)
+    with pytest.raises(ValueError):
+        service.get_task_by_id(task.id)
